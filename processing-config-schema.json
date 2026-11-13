@@ -4,41 +4,50 @@
   "required": ["url"],
   "allOf": [
     {
-      "title": "Jeu de données",
+      "title": "Dataset",
+      "x-i18n-title": { "fr": "Jeu de données" },
       "default": { "datasetMode": "update" },
       "oneOf": [
         {
-          "title": "Créer un jeu de données",
+          "title": "Dataset creation",
+          "x-i18n-title": { "fr": "Créer un jeu de données", "en": "Create a dataset" },
           "required": ["datasetMode"],
           "properties": {
             "datasetMode": {
               "type": "string",
               "const": "create",
-              "title": "Action"
+              "title": "Action",
+              "x-i18n-title": { "fr": "Action" }
             },
             "datasetTitle": {
               "type": "string",
-              "title": "Titre du jeu de données à créer (laissez vide pour utiliser le nom du fichier source)",
-              "description": "Un jeu de données **fichier** est créé : data-fair déduit lui-même les colonnes et leurs types à partir du fichier importé.\n\nUne fois la création effectuée, ce traitement bascule automatiquement en mode « Mettre à jour un jeu de données » sur le jeu créé : les exécutions suivantes le mettront à jour au lieu d'en créer un nouveau."
+              "title": "Dataset title",
+              "x-i18n-title": { "fr": "Titre du jeu de données à créer (laissez vide pour utiliser le nom du fichier source)", "en": "Title of the dataset to create (leave empty to use the name of the source file)" },
+              "description": "A **file** dataset is created: data-fair infers the columns and their types from the imported file by itself.\n\nOnce the dataset is created, this processing automatically switches to the \"Update a dataset\" mode on it: the next runs update it instead of creating a new one.",
+              "x-i18n-description": { "fr": "Un jeu de données **fichier** est créé : data-fair déduit lui-même les colonnes et leurs types à partir du fichier importé.\n\nUne fois la création effectuée, ce traitement bascule automatiquement en mode « Mettre à jour un jeu de données » sur le jeu créé : les exécutions suivantes le mettront à jour au lieu d'en créer un nouveau." }
             }
           }
         },
         {
-          "title": "Mettre à jour un jeu de données",
+          "title": "Dataset update",
+          "x-i18n-title": { "fr": "Mettre à jour un jeu de données", "en": "Update a dataset" },
           "required": ["dataset"],
           "properties": {
             "datasetMode": {
               "type": "string",
               "const": "update",
-              "title": "Action"
+              "title": "Action",
+              "x-i18n-title": { "fr": "Action" }
             },
             "dataset": {
               "type": "object",
-              "title": "Jeu de données",
-              "description": "Le type du jeu de données (fichier ou éditable) est détecté automatiquement à l'exécution.\n\n- **Jeu de données fichier** : le fichier importé remplace intégralement le fichier du jeu de données.\n- **Jeu de données éditable** : les lignes sont ajoutées / éditées selon la clé primaire, ou remplacent les données existantes si l'option ci-dessous est cochée.",
+              "title": "Dataset reference",
+              "x-i18n-title": { "fr": "Jeu de données", "en": "Dataset" },
+              "description": "The type of the dataset (file or editable) is detected automatically at run time.\n\n- **File dataset**: the imported file entirely replaces the file of the dataset.\n- **Editable dataset**: the lines are added / updated according to the primary key, or replace the existing data if the option below is checked.",
+              "x-i18n-description": { "fr": "Le type du jeu de données (fichier ou éditable) est détecté automatiquement à l'exécution.\n\n- **Jeu de données fichier** : le fichier importé remplace intégralement le fichier du jeu de données.\n- **Jeu de données éditable** : les lignes sont ajoutées / éditées selon la clé primaire, ou remplacent les données existantes si l'option ci-dessous est cochée." },
               "layout": {
                 "getItems": {
-                  "url": "${context.dataFairUrl}/api/v1/datasets?select=id,title&${context.ownerFilter}&raw=true",
+                  "url": "${context.dataFairUrl}/api/v1/datasets?select=id,title&size=50&${context.ownerFilter}&raw=true",
                   "qSearchParam": "q",
                   "itemsResults": "data.results",
                   "itemTitle": "item.title",
@@ -46,14 +55,24 @@
                 }
               },
               "properties": {
-                "id": { "type": "string", "title": "Identifiant" },
-                "title": { "type": "string", "title": "Titre" }
+                "id": {
+                  "type": "string",
+                  "title": "Identifier",
+                  "x-i18n-title": { "fr": "Identifiant" }
+                },
+                "title": {
+                  "type": "string",
+                  "title": "Title",
+                  "x-i18n-title": { "fr": "Titre" }
+                }
               }
             },
             "drop": {
               "type": "boolean",
-              "title": "Supprimer les données avant import",
-              "description": "Supprime toutes les lignes du jeu de données éditable avant d'y importer les nouvelles. Si décoché, les lignes seront ajoutées à la suite / éditées selon la clé primaire du jeu de données.\n\nSans effet sur un jeu de données fichier, dont le contenu est de toute façon intégralement remplacé.",
+              "title": "Delete the data before import",
+              "x-i18n-title": { "fr": "Supprimer les données avant import" },
+              "description": "Deletes every line of the editable dataset before importing the new ones. When unchecked, the lines are appended / updated according to the primary key of the dataset.\n\nNo effect on a file dataset, whose content is entirely replaced anyway.",
+              "x-i18n-description": { "fr": "Supprime toutes les lignes du jeu de données éditable avant d'y importer les nouvelles. Si décoché, les lignes seront ajoutées à la suite / éditées selon la clé primaire du jeu de données.\n\nSans effet sur un jeu de données fichier, dont le contenu est de toute façon intégralement remplacé." },
               "default": false
             }
           }
@@ -61,38 +80,40 @@
       ]
     },
     {
-      "title": "Source des données",
+      "title": "Data source",
+      "x-i18n-title": { "fr": "Source des données" },
       "properties": {
         "url": {
-          "title": "URL source",
+          "title": "Source URL",
+          "x-i18n-title": { "fr": "URL source" },
           "type": "string",
           "pattern": "^(https?|s?ftp|ftps)://",
-          "description": "L'URL doit commencer par `http://`, `https://`, `ftp://`, `ftps://` ou `sftp://`.\n\n- **URL vers un dossier** (se terminant par `/`) : importe tous les fichiers correspondant au format choisi (onglet « Champs à récupérer ») dans le dossier (extension insensible à la casse, `.json` comme `.JSON`, `.csv` comme `.CSV`).\n- **URL vers un fichier** (se terminant par `.json` ou `.csv` selon le format choisi) : importe ce fichier uniquement.\n- **URL vers une archive `.zip`** : l'archive est décompressée et tous les fichiers du format choisi qu'elle contient (y compris dans ses sous-dossiers) sont importés et concaténés. Les archives présentes dans un dossier importé sont en revanche ignorées : seule une archive directement visée par l'URL est décompressée.\n\nUne éventuelle query string (jeton d'accès de type SAS par exemple) est conservée pour le téléchargement et ignorée pour la détection de l'extension.\n\nSi l'URL ne se termine ni par `/` ni par l'extension attendue, le comportement par défaut tente de télécharger un fichier unique."
+          "description": "The URL must start with `http://`, `https://`, `ftp://`, `ftps://` or `sftp://`.\n\n- **URL of a folder** (ending with `/`): imports every file of the folder matching the chosen format (\"Fields to extract\" tab), with a case-insensitive extension (`.json` as well as `.JSON`, `.csv` as well as `.CSV`).\n- **URL of a file** (ending with `.json` or `.csv` depending on the chosen format): imports this file only.\n- **URL of a `.zip` archive**: the archive is extracted and every file of the chosen format it contains (subfolders included) is imported and concatenated. Archives found in an imported folder are ignored: only an archive targeted directly by the URL is extracted.\n\nA query string (an access token such as a SAS token for instance) is kept for the download and ignored when detecting the extension.\n\nIf the URL ends neither with `/` nor with the expected extension, the default behaviour tries to download a single file.",
+          "x-i18n-description": { "fr": "L'URL doit commencer par `http://`, `https://`, `ftp://`, `ftps://` ou `sftp://`.\n\n- **URL vers un dossier** (se terminant par `/`) : importe tous les fichiers correspondant au format choisi (onglet « Champs à récupérer ») dans le dossier (extension insensible à la casse, `.json` comme `.JSON`, `.csv` comme `.CSV`).\n- **URL vers un fichier** (se terminant par `.json` ou `.csv` selon le format choisi) : importe ce fichier uniquement.\n- **URL vers une archive `.zip`** : l'archive est décompressée et tous les fichiers du format choisi qu'elle contient (y compris dans ses sous-dossiers) sont importés et concaténés. Les archives présentes dans un dossier importé sont en revanche ignorées : seule une archive directement visée par l'URL est décompressée.\n\nUne éventuelle query string (jeton d'accès de type SAS par exemple) est conservée pour le téléchargement et ignorée pour la détection de l'extension.\n\nSi l'URL ne se termine ni par `/` ni par l'extension attendue, le comportement par défaut tente de télécharger un fichier unique." }
         },
         "username": {
-          "title": "Utilisateur",
+          "title": "Username",
+          "x-i18n-title": { "fr": "Utilisateur" },
           "type": "string",
           "layout": {
-            "props": {
-              "autocomplete": "suppress"
-            }
+            "props": { "autocomplete": "suppress" }
           }
         },
         "password": {
-          "title": "Mot de passe",
+          "title": "Password",
+          "x-i18n-title": { "fr": "Mot de passe" },
           "type": "string",
           "layout": {
-            "props": {
-              "type": "password",
-              "autocomplete": "suppress"
-            }
+            "props": { "type": "password", "autocomplete": "suppress" }
           }
         },
         "format": {
           "type": "string",
-          "title": "Format des fichiers sources",
+          "title": "Source file format",
+          "x-i18n-title": { "fr": "Format des fichiers sources" },
           "default": "json",
-          "description": "Format des fichiers à importer. Une archive `.zip` visée par l'URL est décompressée puis les fichiers de ce format qu'elle contient sont traités.",
+          "description": "Format of the files to import. A `.zip` archive targeted by the URL is extracted, then the files of this format it contains are processed.",
+          "x-i18n-description": { "fr": "Format des fichiers à importer. Une archive `.zip` visée par l'URL est décompressée puis les fichiers de ce format qu'elle contient sont traités." },
           "oneOf": [
             { "const": "json", "title": "JSON" },
             { "const": "csv", "title": "CSV" }
@@ -100,42 +121,60 @@
         },
         "sourceAction": {
           "type": "string",
-          "title": "Action sur les fichiers sources après import",
-          "description": "Que faire des fichiers sur le serveur distant une fois qu'ils ont été importés avec succès.\n\n- **Ne rien faire** : les fichiers sont laissés tels quels sur le serveur.\n- **Supprimer** : chaque fichier importé est supprimé du serveur distant.\n- **Déplacer** : chaque fichier importé est déplacé dans le dossier d'archive configuré ci-dessous, ce qui permet d'en conserver une copie hors de son emplacement d'origine.\n\nDans le cas d'une archive `.zip`, l'action porte sur l'archive elle-même et non sur les fichiers qu'elle contient.\n\nEn mode « Supprimer » ou « Déplacer », si aucun fichier n'est trouvé sur le serveur, l'exécution est ignorée : elle se termine sans erreur et n'apparaît pas dans la liste des exécutions.",
+          "title": "Source files action",
+          "x-i18n-title": { "fr": "Action sur les fichiers sources après import", "en": "Action on the source files after import" },
+          "description": "What to do with the files on the remote server once they have been imported successfully.\n\n- **Do nothing**: the files are left as they are on the server.\n- **Delete**: each imported file is deleted from the remote server.\n- **Move**: each imported file is moved to the archive folder configured below, which keeps a copy of it outside of its original location.\n\nFor a `.zip` archive, the action applies to the archive itself, not to the files it contains.\n\nIn \"Delete\" or \"Move\" mode, if no file is found on the server, the run is skipped: it ends without error and does not appear in the list of runs.",
+          "x-i18n-description": { "fr": "Que faire des fichiers sur le serveur distant une fois qu'ils ont été importés avec succès.\n\n- **Ne rien faire** : les fichiers sont laissés tels quels sur le serveur.\n- **Supprimer** : chaque fichier importé est supprimé du serveur distant.\n- **Déplacer** : chaque fichier importé est déplacé dans le dossier d'archive configuré ci-dessous, ce qui permet d'en conserver une copie hors de son emplacement d'origine.\n\nDans le cas d'une archive `.zip`, l'action porte sur l'archive elle-même et non sur les fichiers qu'elle contient.\n\nEn mode « Supprimer » ou « Déplacer », si aucun fichier n'est trouvé sur le serveur, l'exécution est ignorée : elle se termine sans erreur et n'apparaît pas dans la liste des exécutions." },
           "default": "none",
           "layout": {
             "if": "parent.data.url && (parent.data.url.toLowerCase().startsWith('ftp') || parent.data.url.toLowerCase().startsWith('sftp'))"
           },
           "oneOf": [
-            { "const": "delete", "title": "Supprimer" },
-            { "const": "move", "title": "Déplacer" },
-            { "const": "none", "title": "Ne rien faire" }
+            {
+              "const": "delete",
+              "title": "Delete",
+              "x-i18n-title": { "fr": "Supprimer" }
+            },
+            {
+              "const": "move",
+              "title": "Move",
+              "x-i18n-title": { "fr": "Déplacer" }
+            },
+            {
+              "const": "none",
+              "title": "Do nothing",
+              "x-i18n-title": { "fr": "Ne rien faire" }
+            }
           ]
         },
         "backupDir": {
           "type": "string",
-          "title": "Dossier d'archive (chemin absolu sur le serveur)",
-          "description": "Chemin absolu du dossier où déplacer les fichiers sources après import (par exemple `/archives/mon-jeu-de-donnees`).\n\n- Le dossier est créé automatiquement s'il n'existe pas.\n- Si un fichier du même nom existe déjà dans le dossier d'archive, il est écrasé lors du déplacement.\n- Laissé vide, les fichiers sont déplacés dans un sous-dossier `backup` créé à côté du fichier (ou à l'intérieur du dossier importé).",
-          "layout": {
-            "if": "parent.data.sourceAction === 'move'"
-          }
+          "title": "Archive folder",
+          "x-i18n-title": { "fr": "Dossier d'archive (chemin absolu sur le serveur)", "en": "Archive folder (absolute path on the server)" },
+          "description": "Absolute path of the folder where the source files are moved after import (for example `/archives/my-dataset`).\n\n- The folder is created automatically if it does not exist.\n- If a file with the same name already exists in the archive folder, it is overwritten by the move.\n- When empty, the files are moved to a `backup` subfolder created next to the file (or inside the imported folder).",
+          "x-i18n-description": { "fr": "Chemin absolu du dossier où déplacer les fichiers sources après import (par exemple `/archives/mon-jeu-de-donnees`).\n\n- Le dossier est créé automatiquement s'il n'existe pas.\n- Si un fichier du même nom existe déjà dans le dossier d'archive, il est écrasé lors du déplacement.\n- Laissé vide, les fichiers sont déplacés dans un sous-dossier `backup` créé à côté du fichier (ou à l'intérieur du dossier importé)." },
+          "layout": { "if": "parent.data.sourceAction === 'move'" }
         }
       }
     },
     {
       "layout": { "if": "!parent.data.format || parent.data.format === 'json'" },
-      "title": "Champs à récupérer",
+      "title": "Fields to extract",
+      "x-i18n-title": { "fr": "Champs à récupérer" },
       "properties": {
         "resultsPath": {
           "type": "string",
-          "title": "Chemin des résultats",
-          "description": "Chemin d'accès du tableau de résultats dans le json",
+          "title": "Results path",
+          "x-i18n-title": { "fr": "Chemin des résultats" },
+          "description": "Path of the results array in the JSON",
+          "x-i18n-description": { "fr": "Chemin d'accès du tableau de résultats dans le JSON" },
           "default": ""
         },
         "block": { "$ref": "#/definitions/block" },
         "separator": {
           "type": "string",
-          "title": "Séparateur pour les tableaux",
+          "title": "Array separator",
+          "x-i18n-title": { "fr": "Séparateur pour les tableaux", "en": "Separator for arrays" },
           "default": ";"
         }
       }
@@ -147,8 +186,10 @@
       "properties": {
         "mapping": {
           "type": "array",
-          "title": "Champs à récupérer",
-          "description": "Les colonnes qui seront récupérées depuis ce niveau",
+          "title": "Field mapping",
+          "x-i18n-title": { "fr": "Champs à récupérer", "en": "Fields to extract" },
+          "description": "The columns extracted from this level",
+          "x-i18n-description": { "fr": "Les colonnes qui seront récupérées depuis ce niveau" },
           "layout": { "itemTitle": "item.key" },
           "items": {
             "type": "object",
@@ -156,34 +197,39 @@
             "properties": {
               "key": {
                 "type": "string",
-                "title": "Identifiant de la colonne",
-                "description": "Clé de la colonne"
+                "title": "Column key",
+                "x-i18n-title": { "fr": "Identifiant de la colonne", "en": "Column identifier" },
+                "description": "Key of the column",
+                "x-i18n-description": { "fr": "Clé de la colonne" }
               },
               "path": {
                 "type": "string",
-                "title": "Chemin de la colonne",
-                "description": "Chemin d'accès dans le json à partir de cette position"
+                "title": "Column path",
+                "x-i18n-title": { "fr": "Chemin de la colonne" },
+                "description": "Path in the JSON from this position",
+                "x-i18n-description": { "fr": "Chemin d'accès dans le JSON à partir de cette position" }
               }
             }
           }
         },
         "expand": {
-          "title": "Données en profondeur d'un tableau",
+          "title": "Nested array",
+          "x-i18n-title": { "fr": "Données en profondeur d'un tableau", "en": "Data nested in an array" },
           "type": "object",
           "layout": "card",
           "properties": {
             "path": {
               "type": "string",
-              "title": "Chemin de la colonne",
-              "description": "Chemin d'accès dans le json à partir de cette position"
+              "title": "Array path",
+              "x-i18n-title": { "fr": "Chemin de la colonne", "en": "Column path" },
+              "description": "Path in the JSON from this position",
+              "x-i18n-description": { "fr": "Chemin d'accès dans le JSON à partir de cette position" }
             }
           },
           "dependencies": {
             "path": {
               "properties": {
-                "block": {
-                  "$ref": "#/definitions/block"
-                }
+                "block": { "$ref": "#/definitions/block" }
               }
             }
           }
