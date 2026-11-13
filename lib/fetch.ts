@@ -1,14 +1,12 @@
 import type { AxiosInstance, AxiosRequestConfig } from 'axios'
-import type { Readable, Writable } from 'stream'
 import path from 'path'
+import { once } from 'node:events'
+import { pipeline } from 'node:stream/promises'
 import { promisify } from 'util'
-import once from '@tootallnate/once'
 import fs from 'fs-extra'
-import pump from 'pump'
 import SFTPClient from 'ssh2-sftp-client'
 import FTPClient from 'ftp'
 import { resolvePublicAddress } from '@data-fair/lib-node/ssrf.js'
-const ppump = promisify(pump as (source: Readable, dest: Writable, cb: (err?: Error) => void) => void)
 
 export class FileNotFoundError extends Error {
   constructor (message: string) {
@@ -28,7 +26,7 @@ export const fetchHTTP = async (url: URL, processingConfig: any, tmpFile: string
   let res
   try {
     res = await axios.get(url.href, opts)
-    await ppump(res.data, fs.createWriteStream(tmpFile))
+    await pipeline(res.data, fs.createWriteStream(tmpFile))
   } catch (err: any) {
     if (err.response?.status === 404) throw new FileNotFoundError(`File not found: ${url.href}`)
     throw err
@@ -95,7 +93,7 @@ export const fetchFTP = async (url: URL, processingConfig: any, tmpFile: string,
     // promisify into a local to avoid mutating (and double-wrapping) a reused client
     const get = promisify(ftp.get.bind(ftp))
     const stream = await get(url.pathname)
-    await ppump(stream, fs.createWriteStream(tmpFile))
+    await pipeline(stream, fs.createWriteStream(tmpFile))
   } catch (err: any) {
     if (err.message?.includes('no such file') || err.message?.includes('Not found')) {
       throw new FileNotFoundError(`File not found: ${url.pathname}`)
