@@ -16,7 +16,9 @@ export class FileNotFoundError extends Error {
 }
 
 export const fetchHTTP = async (url: URL, processingConfig: any, tmpFile: string, axios: AxiosInstance) => {
-  const opts : AxiosRequestConfig = { responseType: 'stream', maxRedirects: 4 }
+  // external source: follow a few redirects (http -> https, download links) and do not
+  // wait forever on a silent server (socket inactivity, not a total download time)
+  const opts : AxiosRequestConfig = { responseType: 'stream', maxRedirects: 4, timeout: 120000 }
   if (processingConfig.username && processingConfig.password) {
     opts.auth = {
       username: processingConfig.username,

@@ -12,6 +12,10 @@
     "test-base": "NODE_ENV=test node --experimental-strip-types --test-force-exit --test-concurrency=1 --test --test-reporter=spec --test-reporter-destination=stdout",
     "test": "npm run test-base test-it/*.ts"
   },
+  "imports": {
+    "#config": "./lib/config.ts",
+    "#types/*": "./types/*"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/data-fair/processing-json-file.git"
