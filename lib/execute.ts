@@ -76,7 +76,7 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
   // JSON: array of objects already mapped through the config
   // CSV: not parsed locally, the CSV text is reassembled and data-fair maps the
   // headers to the column keys
-  let data: any[] = []
+  const data: any[] = []
   let csvPayload = ''
   let csvDelimiter = ','
   // signature (delimiter + header) of the first CSV file processed successfully:
@@ -220,7 +220,9 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
             if (body !== '') csvPayload += '\n' + body
           } else {
             try {
-              data = data.concat(convert(JSON.parse(content), processingConfig))
+              // appended in place: concat copied the whole accumulated array for every
+              // file, quadratic on a large folder (no spread push, it overflows the stack)
+              for (const row of convert(JSON.parse(content), processingConfig)) data.push(row)
             } catch (err: any) {
               await log.warning(`Failed to parse the JSON of "${label}", file skipped`, { message: err.message })
               continue
