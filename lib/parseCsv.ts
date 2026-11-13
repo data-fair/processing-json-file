@@ -39,10 +39,10 @@ export interface CsvSignature { file: string, header: string, delimiter: string 
 // mismatch since a wrong delimiter also makes the header look different.
 export const checkCsvConsistency = (candidate: CsvSignature, reference: CsvSignature): string | null => {
   if (candidate.delimiter !== reference.delimiter) {
-    return `Séparateurs CSV incohérents entre les fichiers : "${reference.file}" utilise "${reference.delimiter}" alors que "${candidate.file}" utilise "${candidate.delimiter}"`
+    return `Inconsistent CSV delimiters between the files: "${reference.file}" uses "${reference.delimiter}" while "${candidate.file}" uses "${candidate.delimiter}"`
   }
   if (candidate.header !== reference.header) {
-    return `En-têtes CSV incohérents entre les fichiers : "${reference.file}" n'a pas les mêmes colonnes que "${candidate.file}" (les fichiers d'un même dossier doivent partager les mêmes colonnes, dans le même ordre)`
+    return `Inconsistent CSV headers between the files: "${reference.file}" does not have the same columns as "${candidate.file}" (the files of a folder must share the same columns, in the same order)`
   }
   return null
 }

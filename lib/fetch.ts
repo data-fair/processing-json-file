@@ -122,7 +122,7 @@ export const listFiles = async (processingConfig: any, sftpClient?: SFTPClient) 
     // } else if (url.protocol === 'ftp:' || url.protocol === 'ftps:') {
     //   await fetchFTP(url, processingConfig, tmpFile)
   } else {
-    throw new Error(`protocole non supporté pour la récupération de tout le répertoire"${url.protocol}"`)
+    throw new Error(`Listing a whole folder is not supported with the "${url.protocol}" protocol, only with sftp:`)
   }
 }
 

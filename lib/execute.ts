@@ -9,9 +9,9 @@ import { uploadFileDataset, formatBytes, dfRetry } from './upload.ts'
 import type { RunFunction } from '@data-fair/lib-common-types/processings.js'
 import type { ProcessingConfig } from '#types/processingConfig/index.ts'
 
-// un fichier à récupérer sur la source. Une archive compte pour un seul fichier
-// source (c'est elle qui sera supprimée/déplacée après import) mais fournit
-// plusieurs fichiers de contenu une fois décompressée.
+// A file to fetch from the source. An archive counts as a single source file (it
+// is the one deleted/moved after the import) but provides several content files
+// once extracted.
 interface SourceFile { name: string, href: string, pathname: string }
 
 // set by stop(): the run stops downloading and returns before uploading anything,
@@ -34,33 +34,33 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
   else if (processingConfig.password === '********') delete processingConfig.password
 
   await fs.ensureDir(tmpDir)
-  await log.step('Initialisation')
+  await log.step('Initialization')
 
-  // les configurations enregistrées avant l'ajout des modes n'ont pas ce champ :
-  // elles mettent à jour un jeu de données éditable existant
+  // configs saved before the create/update modes existed have no datasetMode:
+  // they update an existing editable dataset
   const datasetMode: 'create' | 'update' = processingConfig.datasetMode ?? 'update'
 
-  // en mise à jour c'est le type du jeu de données cible qui décide de la façon
-  // de charger les données : lignes en masse pour un jeu éditable, remplacement
-  // du fichier pour un jeu fichier. La création ne produit que des jeux fichier.
+  // in update mode the type of the target dataset decides how the data is loaded:
+  // bulk lines for an editable dataset, file replacement for a file dataset.
+  // The create mode only produces file datasets.
   let targetDataset: any
   let editable = false
   if (datasetMode === 'update') {
     targetDataset = (await axios.get(`api/v1/datasets/${processingConfig.dataset.id}`)).data
-    if (!targetDataset) throw new Error(`Le jeu de données n'existe pas, id=${processingConfig.dataset.id}`)
+    if (!targetDataset) throw new Error(`Dataset ${processingConfig.dataset.id} not found`)
     editable = !!targetDataset.isRest
-    await log.info(`Le jeu de données existe, id="${targetDataset.id}", title="${targetDataset.title}" (jeu de données ${editable ? 'éditable' : 'fichier'})`)
+    await log.info(`Target dataset "${targetDataset.title}" (${targetDataset.id}), ${editable ? 'editable' : 'file'} dataset`)
   } else {
-    await log.info('Un jeu de données fichier sera créé à partir des données importées')
+    await log.info('A file dataset will be created from the imported data')
   }
 
-  // les configurations enregistrées avant l'ajout du support CSV n'ont pas ce champ, elles doivent rester en JSON
+  // configs saved before the CSV support have no format: they must stay JSON
   const format = processingConfig.format === 'csv' ? 'csv' : 'json'
   const extension = format === 'csv' ? '.csv' : '.json'
 
-  // action sur les fichiers sources après import (FTP/SFTP)
-  // rétrocompatibilité : les anciennes configs utilisaient deux booléens
-  // processAndMove / processAndDelete au lieu du sélecteur sourceAction
+  // action on the source files after the import (FTP/SFTP)
+  // backward compatibility: old configs used two booleans,
+  // processAndMove / processAndDelete, instead of the sourceAction selector
   const sourceAction: 'none' | 'delete' | 'move' = processingConfig.sourceAction ??
     (processingConfig.processAndMove ? 'move' : processingConfig.processAndDelete ? 'delete' : 'none')
   const processAndMove = sourceAction === 'move'
@@ -73,18 +73,18 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
   const sftp = protocol === 'sftp:' ? await connectSFTP(processingConfig) : undefined
   const ftp = (protocol === 'ftp:' || protocol === 'ftps:') ? await connectFTP(processingConfig) : undefined
 
-  // JSON : tableau d'objets déjà mappé via la configuration
-  // CSV : on ne parse pas localement, on ré-assemble le texte CSV et on laisse
-  // data-fair mapper les en-têtes vers les clés de colonnes
+  // JSON: array of objects already mapped through the config
+  // CSV: not parsed locally, the CSV text is reassembled and data-fair maps the
+  // headers to the column keys
   let data: any[] = []
   let csvPayload = ''
   let csvDelimiter = ','
-  // signature (séparateur + en-tête) du premier fichier CSV traité avec succès :
-  // sert de référence pour ignorer les fichiers dont les colonnes diffèrent
+  // signature (delimiter + header) of the first CSV file processed successfully:
+  // the reference used to skip the files whose columns differ
   let csvReference: { file: string, header: string, delimiter: string } | undefined
-  // fichiers sources dont au moins un fichier de contenu a été traité avec succès.
-  // Eux seuls alimentent l'import puis, une fois l'import réussi, sont
-  // déplacés/supprimés sur le serveur source.
+  // source files of which at least one content file was processed successfully.
+  // Only they feed the import and, once the import succeeded, are moved/deleted
+  // on the source server.
   const okFiles: { file: string, pathname: string }[] = []
   let sources: SourceFile[] = []
   let multiple = false
@@ -97,14 +97,13 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
     const makeSource = (name: string, href: string): SourceFile => ({ name, href, pathname: new URL(href).pathname })
 
     if (urlExtension === extension || urlExtension === '.zip') {
-      // l'URL d'origine est conservée telle quelle : sa query string peut porter
-      // un jeton d'accès (SAS Azure par exemple) nécessaire au téléchargement
+      // the original URL is kept as is: its query string may carry an access
+      // token (an Azure SAS for instance) needed by the download
       sources = [makeSource(base, rawUrl)]
     } else if (stripQuery(rawUrl).endsWith('/')) {
-      // seules les archives explicitement visées par l'URL sont décompressées :
-      // ramasser aussi les .zip d'un dossier importerait, sur les traitements
-      // existants, des données jusqu'ici ignorées et supprimerait/déplacerait
-      // sur le serveur des archives auxquelles on ne touchait pas
+      // only an archive targeted by the URL itself is extracted: also picking the
+      // .zip files of a folder would import, on existing processings, data ignored
+      // so far, and delete/move on the server archives that were never touched
       const remoteFiles = await listFiles(processingConfig, sftp)
       sources = remoteFiles
         .map(f => f.name)
@@ -113,27 +112,27 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
         .map(name => makeSource(base + '/' + name, dirUrl + '/' + base + '/' + name))
     } else {
       sources = [makeSource(base, rawUrl)]
-      await log.warning(`Chemin suspect, il devrait se terminer par '/', '${extension}' ou '.zip'`)
+      await log.warning(`Unexpected source URL: it should end with '/', '${extension}' or '.zip', trying to download it as a single file`)
     }
 
     multiple = sources.length > 1
     if (sources.length === 0) {
-      await log.warning(`Aucun fichier ${extension} à télécharger`)
+      await log.warning(`No ${extension} file to download`)
     } else if (multiple) {
-      await log.info(`${sources.length} fichiers à télécharger`)
+      await log.info(`${sources.length} files to download`)
     } else {
-      await log.info(`1 fichier à télécharger (${sources[0].name})`)
+      await log.info(`1 file to download (${sources[0].name})`)
     }
 
     if (sources.length > 0) {
-      const downloadStep = multiple ? 'Téléchargement des fichiers' : 'Téléchargement du fichier'
+      const downloadStep = multiple ? 'Downloading the files' : 'Downloading the file'
       await log.step(downloadStep)
       if (multiple) await log.task(downloadStep)
 
       let downloaded = 0
       for (const source of sources) {
         if (stopped) break
-        if (multiple) await log.info(`Téléchargement de "${source.name}"`)
+        if (multiple) await log.info(`Downloading "${source.name}"`)
         const tmpFile = path.join(tmpDir, source.name)
         // creating empty file before streaming seems to fix some weird bugs with NFS
         await fs.ensureFile(tmpFile)
@@ -147,40 +146,40 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
           } else if (url.protocol === 'ftp:' || url.protocol === 'ftps:') {
             await fetchFTP(url, processingConfig, tmpFile, ftp)
           } else {
-            throw new Error(`protocole non supporté "${url.protocol}"`)
+            throw new Error(`Unsupported protocol "${url.protocol}"`)
           }
         } catch (err: any) {
-          // fichier unique introuvable avec archivage/suppression : comportement
-          // historique, le run est considéré comme "rien à faire" et non en erreur
+          // single file not found with move/delete: historical behaviour, the run
+          // is considered as "nothing to do", not as an error
           if (err instanceof FileNotFoundError && !multiple && (processAndDelete || processAndMove)) {
-            await log.warning(`Fichier non trouvé (${source.name}), exécution ignorée`)
+            await log.warning(`File not found (${source.name}), run skipped`)
             return { deleteOnComplete: true }
           }
-          // sinon on isole le fichier en échec et on poursuit avec les autres
-          await log.warning(`Échec du téléchargement de "${source.name}" depuis ${url.host}, fichier ignoré`, { url: url.href, message: err.message, stack: err.stack })
+          // otherwise the failed file is skipped and the others go on
+          await log.warning(`Failed to download "${source.name}" from ${url.host}, file skipped`, { url: url.href, message: err.message, stack: err.stack })
           continue
         }
 
-        // une archive est décompressée et fournit tous les fichiers du format
-        // choisi qu'elle contient ; un fichier simple ne fournit que lui-même
+        // an archive is extracted and provides every file of the chosen format it
+        // contains; a plain file only provides itself
         const unzipDir = tmpFile + '-unzip'
         let contentFiles = [tmpFile]
         if (source.name.toLowerCase().endsWith('.zip')) {
           try {
             contentFiles = await extractZip(tmpFile, unzipDir, extension)
           } catch (err: any) {
-            await log.warning(`Échec de la décompression de "${source.name}", archive ignorée`, { message: err.message })
+            await log.warning(`Failed to extract "${source.name}", archive skipped`, { message: err.message })
             continue
           }
           if (contentFiles.length === 0) {
-            await log.warning(`Aucun fichier ${extension} dans l'archive "${source.name}", archive ignorée`)
+            await log.warning(`No ${extension} file in the archive "${source.name}", archive skipped`)
             continue
           }
-          await log.info(`${contentFiles.length} fichier(s) ${extension} extrait(s) de "${source.name}"`)
+          await log.info(`${contentFiles.length} ${extension} file${contentFiles.length > 1 ? 's' : ''} extracted from "${source.name}"`)
         }
 
-        // une archive dont un seul fichier interne est illisible reste un import
-        // partiel valide : on n'abandonne la source que si rien n'a pu être lu
+        // an archive with a single unreadable inner file is still a valid partial
+        // import: the source is dropped only if nothing could be read
         let anyOk = false
         for (const contentFile of contentFiles) {
           const label = contentFile === tmpFile ? source.name : `${source.name}/${path.relative(unzipDir, contentFile)}`
@@ -193,24 +192,24 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
             await fs.close(fd)
             content = await fs.readFile(contentFile, 'utf8')
           } catch (err: any) {
-            await log.warning(`Échec de lecture de "${label}", fichier ignoré`, { message: err.message })
+            await log.warning(`Failed to read "${label}", file skipped`, { message: err.message })
             continue
           }
 
           if (format === 'csv') {
-            // ré-assemblage du texte CSV : en-tête du premier fichier puis les
-            // lignes de données de tous les fichiers cohérents (mêmes colonnes,
-            // même ordre). Un fichier vide ou incohérent est ignoré, pas fatal.
+            // reassembled CSV text: the header of the first file, then the data
+            // lines of every consistent file (same columns, same order). An empty
+            // or inconsistent file is skipped, not fatal.
             const { header, body } = splitCsvContent(content)
             if (header.trim() === '') {
-              await log.warning(`Fichier CSV vide (${label}), fichier ignoré`)
+              await log.warning(`Empty CSV file (${label}), file skipped`)
               continue
             }
             const delimiter = detectDelimiter(header)
             if (csvReference) {
               const inconsistency = checkCsvConsistency({ file: label, header, delimiter }, csvReference)
               if (inconsistency) {
-                await log.warning(`${inconsistency} — "${label}" ignoré`)
+                await log.warning(`${inconsistency}, "${label}" skipped`)
                 continue
               }
             } else {
@@ -223,7 +222,7 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
             try {
               data = data.concat(convert(JSON.parse(content), processingConfig))
             } catch (err: any) {
-              await log.warning(`Échec de lecture du JSON de "${label}", fichier ignoré`, { message: err.message })
+              await log.warning(`Failed to parse the JSON of "${label}", file skipped`, { message: err.message })
               continue
             }
           }
@@ -232,13 +231,13 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
 
         if (!anyOk) continue
 
-        // source traitée avec succès : candidate à l'import puis à l'archivage
+        // source processed successfully: part of the import, then of the move/delete step
         okFiles.push({ file: source.name, pathname: source.pathname })
 
         downloaded++
         // multiple files: a single progress bar; single file: one explicit line
         if (multiple) await log.progress(downloadStep, downloaded, sources.length)
-        else await log.info(`Le fichier a été téléchargé (${source.name})`)
+        else await log.info(`File downloaded (${source.name})`)
       }
     }
   } finally {
@@ -251,29 +250,30 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
     return
   }
 
-  // tous les fichiers présents ont été ignorés : on n'importe pas (un payload vide
-  // avec drop=true viderait le jeu de données) et on ne déplace rien
+  // every file was skipped: nothing is imported (an empty payload with drop=true
+  // would empty the dataset) and nothing is moved
   if (sources.length > 0 && okFiles.length === 0) {
-    throw new Error("Aucun fichier n'a pu être traité, tous ont été ignorés : import annulé pour ne pas risquer d'écraser les données existantes")
+    const what = sources.length > 1 ? `None of the ${sources.length} source files` : 'The source file'
+    throw new Error(`${what} could not be processed: import cancelled so as not to overwrite the existing data`)
   }
 
   if (editable) {
-    await log.step('Chargement des lignes')
+    await log.step('Loading the lines')
 
-    // data-fair ne crée jamais de colonne lors d'un chargement de lignes : une
-    // colonne absente du schéma fait rejeter la requête entière. On prévient
-    // avec la clé attendue plutôt que de laisser un "400 Colonnes inconnues".
+    // data-fair never creates a column when loading lines: a column missing from
+    // the schema makes it reject the whole request. Warn with the expected key
+    // rather than leaving a bare "400 Colonnes inconnues".
     if (format === 'csv' && csvReference) {
       const missing = missingColumns(csvReference.header, csvDelimiter, targetDataset.schema ?? [])
       if (missing.length > 0) {
-        await log.warning(`${missing.length} colonne(s) du fichier source sont absentes du schéma du jeu de données éditable, l'import sera probablement rejeté : ${missing.map(c => `"${c.name}" (clé attendue : ${c.key})`).join(', ')}`)
+        await log.warning(`${missing.length} column${missing.length > 1 ? 's' : ''} of the source file ${missing.length > 1 ? 'are' : 'is'} missing from the schema of the editable dataset, the import will probably be rejected: ${missing.map(c => `"${c.name}" (expected key: ${c.key})`).join(', ')}`)
       }
     }
 
-    // CSV : on envoie le texte brut (Content-Type text/csv) pour que data-fair
-    // normalise lui-même les en-têtes vers les clés de colonnes (escapeKey).
-    // JSON (et le cas "aucun fichier", tableau vide) : envoi du tableau d'objets,
-    // ce dernier conservant la sémantique du drop même sans nouveau fichier.
+    // CSV: the raw text is sent (Content-Type text/csv) so that data-fair maps the
+    // headers to the column keys by itself (escapeKey).
+    // JSON (and the "no file" case, an empty array): the array of objects is sent,
+    // which keeps the drop semantics even without a new file.
     const bulkUrl = `api/v1/datasets/${processingConfig.dataset.id}/_bulk_lines?drop=${processingConfig.drop}`
     const resultBulk = (await dfRetry<any>(() =>
       format === 'csv' && csvPayload !== ''
@@ -289,29 +289,29 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
           data
         }), log)).data
 
-    await log.info(`Lignes chargées: ${resultBulk.nbOk.toLocaleString()} ok, ${resultBulk.nbNotModified.toLocaleString()} sans modification, ${resultBulk.nbErrors.toLocaleString()} en erreur`)
+    await log.info(`Lines loaded: ${resultBulk.nbOk.toLocaleString('en-US')} ok, ${resultBulk.nbNotModified.toLocaleString('en-US')} not modified, ${resultBulk.nbErrors.toLocaleString('en-US')} in error`)
     await log.info(processingConfig.drop
-      ? 'Les données existantes ont été supprimées avant import (option « Supprimer les données avant import »)'
-      : 'Les lignes ont été ajoutées aux données existantes')
+      ? 'The existing data was deleted before the import ("Delete the data before import" option)'
+      : 'The lines were added to the existing data')
 
     if (resultBulk.nbErrors) {
-      await log.error(`${resultBulk.nbErrors} erreurs rencontrées`)
+      await log.error(`${resultBulk.nbErrors.toLocaleString('en-US')} line${resultBulk.nbErrors > 1 ? 's' : ''} rejected by data-fair`)
       for (const error of resultBulk.errors) {
         await log.error(JSON.stringify(error))
       }
     }
   } else {
-    await log.step(datasetMode === 'create' ? 'Création du jeu de données' : 'Chargement du fichier')
+    await log.step(datasetMode === 'create' ? 'Creating the dataset' : 'Loading the file')
 
-    // un jeu de données fichier est intégralement remplacé par le fichier envoyé :
-    // charger un fichier vide le viderait, on préfère ne rien faire
+    // a file dataset is entirely replaced by the uploaded file: uploading an empty
+    // file would empty it, so do nothing instead
     if (format === 'csv' ? csvPayload === '' : data.length === 0) {
-      await log.warning("Aucune donnée à charger, le jeu de données n'est pas modifié")
+      await log.warning('No data to load, the dataset is left unchanged')
       return
     }
 
-    // le nom du fichier envoyé sert à data-fair pour détecter le format, et pour
-    // titrer le jeu de données créé quand aucun titre n'est configuré
+    // data-fair detects the format from the name of the uploaded file, and titles
+    // the created dataset with it when no title is configured
     const uploadName = (path.parse(sourceBase(processingConfig.url)).name || 'data') + extension
     const uploadPath = path.join(tmpDir, 'upload-' + uploadName)
     await fs.writeFile(uploadPath, format === 'csv' ? csvPayload : JSON.stringify(data))
@@ -321,26 +321,26 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
       filename: uploadName,
       datasetId: datasetMode === 'update' ? processingConfig.dataset.id : undefined,
       title: datasetMode === 'create' ? (processingConfig.datasetTitle || undefined) : undefined,
-      // la query string de l'URL source peut porter un jeton d'accès, on ne la publie pas
+      // the query string of the source URL may carry an access token: never publish it
       origin: stripQuery(processingConfig.url)
     })
 
-    await log.info(`${formatBytes(contentLength)} chargés dans le jeu de données "${dataset.title}" (${dataset.id})`)
-    await log.info('Les colonnes et leurs types sont déduits du fichier par data-fair')
+    await log.info(`${formatBytes(contentLength)} uploaded to the dataset "${dataset.title}" (${dataset.id})`)
+    await log.info('data-fair infers the columns and their types from the file')
 
     if (datasetMode === 'create') {
       await patchConfig({ datasetMode: 'update', dataset: { id: dataset.id, title: dataset.title } } as any)
-      await log.info('Le traitement met désormais à jour ce jeu de données lors des prochaines exécutions')
+      await log.info('The next runs of this processing will update this dataset')
     }
   }
 
-  // déplacement/suppression des sources APRÈS un import réussi, et seulement pour
-  // les fichiers réellement traités. Une connexion fraîche est ouverte ici : la
-  // précédente a été fermée après les téléchargements et aurait pu expirer pendant
-  // l'import. Pour une source HTTP(S) il n'y a rien à déplacer (no-op).
+  // move/delete the sources AFTER a successful import, and only the files that were
+  // actually processed. A fresh connection is opened here: the previous one was
+  // closed after the downloads and could have expired during the import. An
+  // HTTP(S) source has nothing to move (no-op).
   if (sourceAction !== 'none' && okFiles.length > 0 &&
       (protocol === 'sftp:' || protocol === 'ftp:' || protocol === 'ftps:')) {
-    const archiveStep = processAndMove ? 'Déplacement des fichiers source' : 'Suppression des fichiers source'
+    const archiveStep = processAndMove ? 'Moving the source files' : 'Deleting the source files'
     await log.step(archiveStep)
     const archiveSftp = protocol === 'sftp:' ? await connectSFTP(processingConfig) : undefined
     const archiveFtp = protocol !== 'sftp:' ? await connectFTP(processingConfig) : undefined
@@ -350,16 +350,16 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
       for (const { file, pathname } of okFiles) {
         try {
           if (processAndMove) {
-            if (multiple) await log.info(`Déplacement de "${file}" vers le dossier de sauvegarde sur le serveur`)
+            if (multiple) await log.info(`Moving "${file}" to the archive folder on the server`)
             await moveRemoteFile(processingConfig, pathname, archiveClient)
           } else {
-            if (multiple) await log.info(`Suppression de "${file}" sur le serveur`)
+            if (multiple) await log.info(`Deleting "${file}" on the server`)
             await deleteRemoteFile(processingConfig, pathname, archiveClient)
           }
           archived++
         } catch (err: any) {
-          // l'import a déjà réussi : un échec de nettoyage ne fait pas échouer le run
-          await log.warning(`Échec du ${processAndMove ? 'déplacement' : 'suppression'} de "${file}" sur le serveur, fichier laissé en place`, { message: err.message })
+          // the import already succeeded: a failed cleanup does not fail the run
+          await log.warning(`Failed to ${processAndMove ? 'move' : 'delete'} "${file}" on the server, file left in place`, { message: err.message })
         }
       }
     } finally {
@@ -367,8 +367,8 @@ export const run: RunFunction<ProcessingConfig> = async (context) => {
       if (archiveFtp) archiveFtp.end()
     }
     if (archived > 0) {
-      const action = processAndMove ? 'déplacé(s) vers le dossier de sauvegarde sur' : 'supprimé(s) du'
-      await log.info(archived > 1 ? `${archived} fichiers source ${action} serveur` : `Fichier source ${action} serveur`)
+      const action = processAndMove ? 'moved to the archive folder on' : 'deleted from'
+      await log.info(archived > 1 ? `${archived} source files ${action} the server` : `Source file ${action} the server`)
     }
   }
 }
